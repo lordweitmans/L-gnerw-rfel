@@ -1,17 +1,30 @@
+// =====================================================================
+// SPIELDATEN
+// =====================================================================
+
+// Namen der Computergegner
 const BOT_NAMES = ["Elena", "Bruno", "Maja", "Lukas", "Tara"];
 
+// Wartezeit, bevor ein Computergegner seinen Zug macht (in Millisekunden)
+const BOT_DELAY = 1000;
+
+// Wartezeit nach dem Aufdecken, bevor die nächste Runde beginnt
+const NEXT_ROUND_DELAY = 1700;
+
+// Der ganze Spielzustand an einem Ort
 const state = {
   players: [],
   rules: { pacos: false, calza: false, palifico: false },
-  turnIndex: 0,
-  starterIndex: 0,
-  currentBid: null, // { qty, face, playerIndex }
+  turnIndex: 0,          // Wer ist gerade am Zug?
+  starterIndex: 0,       // Wer hat die Runde begonnen?
+  currentBid: null,      // Letztes Gebot: { qty, face, playerIndex }
   isPalificoRound: false,
-  palificoLockedFace: null,
-  revealAll: false,
-  gameOver: false
+  revealAll: false,      // true = alle Würfel werden aufgedeckt
+  gameOver: false,
+  lastResult: ""         // Ergebnis der letzten Runde (für das Protokoll)
 };
 
+// Alle HTML-Elemente, die wir brauchen
 const el = {
   setupScreen: document.getElementById("setupScreen"),
   gameScreen: document.getElementById("gameScreen"),
@@ -36,56 +49,25 @@ const el = {
   logBox: document.getElementById("logBox")
 };
 
-el.btnAllRules.addEventListener("click", () => {
-  el.rulePacos.checked = true;
-  el.ruleCalza.checked = true;
-  el.rulePalifico.checked = true;
-});
+// =====================================================================
+// SPIELLOGIK (Regeln prüfen, Würfel zählen – ändert kein HTML)
+// =====================================================================
 
-el.btnStart.addEventListener("click", startGame);
-el.btnReset.addEventListener("click", () => location.reload());
-el.btnBid.addEventListener("click", onHumanBid);
-el.btnDudo.addEventListener("click", () => resolveChallenge("dudo", 0));
-el.btnCalza.addEventListener("click", () => resolveChallenge("calza", 0));
-
-function log(msg, highlight = false) {
-  const p = document.createElement("p");
-  p.textContent = msg;
-  if (highlight) p.classList.add("highlight");
-  el.logBox.prepend(p);
-}
-
+// Wirft eine bestimmte Anzahl Würfel und gibt sie als Liste zurück
 function rollDice(count) {
-  return Array.from({ length: count }, () => Math.floor(Math.random() * 6) + 1);
+  const result = [];
+  for (let i = 0; i < count; i++) {
+    result.push(Math.floor(Math.random() * 6) + 1);
+  }
+  return result;
 }
 
-function startGame() {
-  const total = Number(el.playerCount.value);
-  state.rules = {
-    pacos: el.rulePacos.checked,
-    calza: el.ruleCalza.checked,
-    palifico: el.rulePalifico.checked
-  };
-  state.players = Array.from({ length: total }, (_, i) => ({
-    id: i,
-    name: i === 0 ? "Du" : BOT_NAMES[i - 1],
-    isBot: i !== 0,
-    dice: rollDice(5),
-    usedPalifico: false
-  }));
-  state.starterIndex = 0;
-  state.gameOver = false;
-  el.setupScreen.classList.add("hidden");
-  el.gameScreen.classList.remove("hidden");
-  el.btnReset.classList.remove("hidden");
-  log("Neues Spiel gestartet! Jeder Spieler hat 5 Würfel.", true);
-  startRound(0, false);
-}
-
+// Gibt alle Spieler zurück, die noch Würfel haben
 function activePlayers() {
   return state.players.filter(p => p.dice.length > 0);
 }
 
+// Gibt die Nummer des nächsten Spielers zurück, der noch Würfel hat
 function nextActiveIndex(fromIdx) {
   const n = state.players.length;
   let idx = (fromIdx + 1) % n;
@@ -95,6 +77,218 @@ function nextActiveIndex(fromIdx) {
   return idx;
 }
 
+// Zählt alle Würfel auf dem Tisch
+function totalDiceCount() {
+  let total = 0;
+  for (const p of state.players) {
+    total += p.dice.length;
+  }
+  return total;
+}
+
+// Sind Einer in dieser Runde Joker? (Immer, ausser in der Palifico-Runde)
+function onesAreWild() {
+  return !state.isPalificoRound;
+}
+
+// Passt ein Würfel zur gebotenen Augenzahl? (Einer zählen als Joker mit)
+function diceMatches(value, face) {
+  if (value === face) return true;
+  return value === 1 && face !== 1 && onesAreWild();
+}
+
+// Zählt, wie viele Würfel aller Spieler zur Augenzahl passen
+function countMatchingDice(face) {
+  let total = 0;
+  for (const p of state.players) {
+    for (const d of p.dice) {
+      if (diceMatches(d, face)) total++;
+    }
+  }
+  return total;
+}
+
+// Normales Erhöhen: höhere Anzahl, oder gleiche Anzahl und höhere Augenzahl
+function isHigherBid(newQty, newFace, prev) {
+  if (newQty > prev.qty) return true;
+  return newQty === prev.qty && newFace > prev.face;
+}
+
+// Prüft ein Gebot. Gibt null zurück, wenn es erlaubt ist, sonst eine Fehlermeldung
+function isBidValid(newQty, newFace, playerIdx) {
+  if (!Number.isInteger(newQty) || newQty < 1) return "Anzahl muss mindestens 1 sein.";
+  if (![1, 2, 3, 4, 5, 6].includes(newFace)) return "Ungültige Augenzahl.";
+
+  const prev = state.currentBid;
+
+  // Palifico-Runde: Einer sind keine Joker, die Augenzahl ist festgelegt
+  if (state.isPalificoRound) {
+    if (!prev) return null; // Der Startspieler darf alles bieten, auch Einer
+    const hasOneDie = state.players[playerIdx].dice.length === 1;
+    if (newFace !== prev.face && !hasOneDie) {
+      return `In Palifico darf die Augenzahl (${faceName(prev.face)}) nicht geändert werden.`;
+    }
+    if (isHigherBid(newQty, newFace, prev)) return null;
+    return "Gebot muss höher sein als das bisherige Gebot.";
+  }
+
+  // Gebote auf Einer gibt es nur mit der Zusatzregel «Pacos»
+  if (newFace === 1 && !state.rules.pacos) {
+    return "Gebote auf Einer sind nur mit der Zusatzregel «Pacos» erlaubt.";
+  }
+
+  // Erstes Gebot einer Runde
+  if (!prev) {
+    if (newFace === 1) return "Das erste Gebot einer Runde darf nicht auf Einer sein.";
+    return null;
+  }
+
+  const prevIsOne = prev.face === 1;
+  const newIsOne = newFace === 1;
+
+  // Wechsel auf Einer: Anzahl halbieren und aufrunden
+  if (!prevIsOne && newIsOne) {
+    const minOnes = Math.ceil(prev.qty / 2);
+    if (newQty >= minOnes) return null;
+    return `Für den Wechsel auf Einer sind mindestens ${minOnes} Einer nötig.`;
+  }
+
+  // Wechsel von Einern zurück auf eine andere Zahl: Anzahl verdoppeln plus 1
+  if (prevIsOne && !newIsOne) {
+    const minOther = prev.qty * 2 + 1;
+    if (newQty >= minOther) return null;
+    return `Nach ${prev.qty} Einern sind mindestens ${minOther} andere Würfel nötig.`;
+  }
+
+  // Beide Gebote auf Einer: Anzahl muss steigen
+  if (prevIsOne && newIsOne) {
+    if (newQty > prev.qty) return null;
+    return "Anzahl der Einer muss erhöht werden.";
+  }
+
+  // Normales Erhöhen
+  if (isHigherBid(newQty, newFace, prev)) return null;
+  return "Neues Gebot muss eine höhere Anzahl oder bei gleicher Anzahl eine höhere Augenzahl haben.";
+}
+
+// Prüft, ob ein Spieler jetzt eine Palifico-Runde auslöst (zum ersten Mal nur 1 Würfel)
+function checkPalifico(playerIdx) {
+  const player = state.players[playerIdx];
+  if (!state.rules.palifico) return false;
+  if (player.dice.length !== 1 || player.usedPalifico) return false;
+  player.usedPalifico = true;
+  return true;
+}
+
+// =====================================================================
+// COMPUTERGEGNER (entscheidet nur, ändert kein HTML)
+// =====================================================================
+
+// Zählt, wie viele eigene Würfel des Bots zur Augenzahl passen
+function countOwnMatching(bot, face) {
+  return bot.dice.filter(d => diceMatches(d, face)).length;
+}
+
+// Wählt das erste Gebot einer Runde: die Augenzahl, von der der Bot viele hat
+function chooseFirstBid(bot) {
+  const foreignDice = totalDiceCount() - bot.dice.length;
+  let bestFace = 2;
+  let bestScore = -1;
+  for (let f = 1; f <= 6; f++) {
+    if (f === 1 && !state.isPalificoRound) continue; // Erstes Gebot nicht auf Einer
+    const score = countOwnMatching(bot, f) + Math.random() * 1.2;
+    if (score > bestScore) {
+      bestScore = score;
+      bestFace = f;
+    }
+  }
+  const own = bot.dice.filter(d => d === bestFace).length || 1;
+  const bluff = Math.random() < 0.25 ? 1 : 0;
+  const qty = Math.max(1, Math.round(own + foreignDice / 3 + bluff));
+  return { type: "bid", qty: qty, face: bestFace };
+}
+
+// Sucht ein erlaubtes höheres Gebot, bevorzugt auf eine Augenzahl, von der der Bot viele hat
+function chooseRaise(bot) {
+  const bid = state.currentBid;
+  const botIdx = bot.id;
+
+  // In Palifico (mit mehr als 1 Würfel) nur die Anzahl erhöhen
+  if (state.isPalificoRound && bot.dice.length > 1) {
+    return { type: "bid", qty: bid.qty + 1, face: bid.face };
+  }
+
+  let best = null;
+  let bestScore = -Infinity;
+  for (let f = 1; f <= 6; f++) {
+    for (let q = bid.qty; q <= bid.qty + 3; q++) {
+      if (isBidValid(q, f, botIdx) !== null) continue; // Gebot nicht erlaubt
+      const score = countOwnMatching(bot, f) - q * 0.4 + Math.random();
+      if (score > bestScore) {
+        bestScore = score;
+        best = { type: "bid", qty: q, face: f };
+      }
+    }
+  }
+  return best;
+}
+
+// Entscheidet den Zug eines Bots: { type: "bid" | "dudo" | "calza", ... }
+function chooseBotAction(bot) {
+  if (!state.currentBid) return chooseFirstBid(bot);
+
+  const bid = state.currentBid;
+  const foreignDice = totalDiceCount() - bot.dice.length;
+  const wild = onesAreWild() && bid.face !== 1;
+  const prob = wild ? 2 / 6 : 1 / 6;
+  const expected = countOwnMatching(bot, bid.face) + foreignDice * prob;
+  const bluffFactor = (Math.random() - 0.45) * 1.4; // Zufall & Bluff
+
+  // Calza, wenn das Gebot genau der Erwartung entspricht (selten)
+  if (state.rules.calza && bid.qty === Math.round(expected) && Math.random() < 0.15) {
+    return { type: "calza" };
+  }
+
+  // Dudo, wenn das Gebot deutlich über der Erwartung liegt
+  if (bid.qty > expected + 1.15 + bluffFactor) {
+    return { type: "dudo" };
+  }
+
+  // Sonst erhöhen (oder Dudo, wenn kein Gebot möglich ist)
+  return chooseRaise(bot) || { type: "dudo" };
+}
+
+// =====================================================================
+// SPIELABLAUF (verbindet Logik und Anzeige)
+// =====================================================================
+
+// Startet ein neues Spiel mit den Einstellungen aus dem Formular
+function startGame() {
+  const total = Number(el.playerCount.value);
+  state.rules = {
+    pacos: el.rulePacos.checked,
+    calza: el.ruleCalza.checked,
+    palifico: el.rulePalifico.checked
+  };
+  state.players = [];
+  for (let i = 0; i < total; i++) {
+    state.players.push({
+      id: i,
+      name: i === 0 ? "Du" : BOT_NAMES[i - 1],
+      isBot: i !== 0,
+      dice: rollDice(5),
+      usedPalifico: false
+    });
+  }
+  state.gameOver = false;
+  state.lastResult = "Neues Spiel gestartet! Jeder Spieler hat 5 Würfel.";
+  el.setupScreen.classList.add("hidden");
+  el.gameScreen.classList.remove("hidden");
+  el.btnReset.classList.remove("hidden");
+  startRound(0, false);
+}
+
+// Startet eine neue Runde: alle würfeln neu, das Protokoll wird geleert
 function startRound(starterIdx, palifico) {
   if (state.players[starterIdx].dice.length === 0) {
     starterIdx = nextActiveIndex(starterIdx);
@@ -103,122 +297,119 @@ function startRound(starterIdx, palifico) {
   state.turnIndex = starterIdx;
   state.currentBid = null;
   state.revealAll = false;
-  state.isPalificoRound = Boolean(state.rules.palifico && palifico);
-  state.palificoLockedFace = null;
+  state.isPalificoRound = palifico;
 
-  state.players.forEach(p => {
+  for (const p of state.players) {
     if (p.dice.length > 0) p.dice = rollDice(p.dice.length);
-  });
+  }
 
-  log(
-    `--- Neue Runde startet ${state.players[starterIdx].name}${state.isPalificoRound ? " (PALIFICO!)" : ""} ---`,
-    true
-  );
+  clearLog();
+  log(state.lastResult);
+  const palificoText = state.isPalificoRound ? " (PALIFICO!)" : "";
+  log(`--- Neue Runde, es beginnt: ${state.players[starterIdx].name}${palificoText} ---`, true);
   render();
   scheduleBotIfNeeded();
 }
 
-function faceName(face) {
-  const names = { 1: "Einer", 2: "Zweier", 3: "Dreier", 4: "Vierer", 5: "Fünfer", 6: "Sechser" };
-  return names[face];
-}
-
-function formatBid(bid) {
-  if (!bid) return "Noch kein Gebot";
-  return `${bid.qty} × ${faceName(bid.face)} (von ${state.players[bid.playerIndex].name})`;
-}
-
-function onesAreWild() {
-  if (!state.rules.pacos) return false;
-  if (state.isPalificoRound) return false;
-  return true;
-}
-
-function countMatchingDice(face) {
-  const wild = onesAreWild() && face !== 1;
-  let total = 0;
-  for (const p of state.players) {
-    for (const d of p.dice) {
-      if (d === face || (wild && d === 1)) total++;
-    }
-  }
-  return total;
-}
-
-function isBidValid(newQty, newFace, playerIdx) {
-  if (!Number.isInteger(newQty) || newQty < 1) return "Anzahl muss mindestens 1 sein.";
-  if (![1, 2, 3, 4, 5, 6].includes(newFace)) return "Ungültige Augenzahl.";
-
-  const prev = state.currentBid;
-
-  // Erstes Gebot einer Runde
-  if (!prev) {
-    if (newFace === 1 && state.rules.pacos && !state.isPalificoRound) {
-      return "Das erste Gebot einer Runde darf nicht auf Einer sein (außer in Palifico).";
-    }
-    return null;
-  }
-
-  // Palifico-Regel: Augenzahl darf nicht geändert werden, außer Spieler hat selbst nur 1 Würfel
-  if (state.isPalificoRound) {
-    const playerDiceCount = state.players[playerIdx].dice.length;
-    if (newFace !== prev.face && playerDiceCount > 1) {
-      return `In Palifico darf die Augenzahl (${faceName(prev.face)}) nicht geändert werden.`;
-    }
-    if (newFace === prev.face && newQty <= prev.qty) {
-      return `Die Anzahl muss höher als ${prev.qty} sein.`;
-    }
-    return null;
-  }
-
-  // Ohne Paco-Sonderregeln (Einer sind normale Augenzahlen)
-  if (!state.rules.pacos) {
-    if (newQty > prev.qty) return null;
-    if (newQty === prev.qty && newFace > prev.face) return null;
-    return "Neues Gebot muss eine höhere Anzahl oder bei gleicher Anzahl eine höhere Augenzahl haben.";
-  }
-
-  // Mit Pacos-Regeln
-  const prevIsOne = prev.face === 1;
-  const newIsOne = newFace === 1;
-
-  if (!prevIsOne && !newIsOne) {
-    if (newQty > prev.qty) return null;
-    if (newQty === prev.qty && newFace > prev.face) return null;
-    return "Gebot muss höher sein als das bisherige Gebot.";
-  }
-
-  if (!prevIsOne && newIsOne) {
-    // Wechsel auf Einer: Anzahl halbieren und aufrunden
-    const minOnes = Math.ceil(prev.qty / 2);
-    if (newQty >= minOnes) return null;
-    return `Für den Wechsel auf Einer sind mindestens ${minOnes} Einer nötig.`;
-  }
-
-  if (prevIsOne && !newIsOne) {
-    // Wechsel von Einern zurück auf eine andere Zahl: Anzahl verdoppeln plus 1
-    const minOther = prev.qty * 2 + 1;
-    if (newQty >= minOther) return null;
-    return `Nach ${prev.qty} Einern sind mindestens ${minOther} andere Würfel nötig.`;
-  }
-
-  // Beide Gebote auf Einer
-  if (newQty > prev.qty) return null;
-  return "Anzahl der Einer muss erhöht werden.";
-}
-
+// Gibt ein Gebot ab. Gibt eine Fehlermeldung zurück, wenn es nicht erlaubt ist
 function applyBid(qty, face, playerIdx) {
   const err = isBidValid(qty, face, playerIdx);
   if (err) return err;
 
+  const player = state.players[playerIdx];
   state.currentBid = { qty, face, playerIndex: playerIdx };
-  log(`${state.players[playerIdx].name} bietet: ${qty} × ${faceName(face)}.`);
+  log(say(player, "Du bietest", `${player.name} bietet`) + `: ${qty} × ${faceName(face)}.`);
   state.turnIndex = nextActiveIndex(playerIdx);
   render();
   scheduleBotIfNeeded();
   return null;
 }
 
+// Dudo oder Calza: aufdecken, zählen, Würfel verlieren oder gewinnen
+function resolveChallenge(type, challengerIdx) {
+  if (!state.currentBid) return;
+  state.revealAll = true;
+
+  const bid = state.currentBid;
+  const actual = countMatchingDice(bid.face);
+  const bidder = state.players[bid.playerIndex];
+  const challenger = state.players[challengerIdx];
+  let loserIdx = null;   // Wer verliert einen Würfel?
+  let resultText = "";
+
+  if (type === "dudo") {
+    log(say(challenger, "Du rufst", `${challenger.name} ruft`) +
+      ` DUDO! Gezählt wurden ${actual} passende Würfel (Gebot: ${bid.qty}).`, true);
+    if (actual < bid.qty) {
+      loserIdx = bid.playerIndex;
+      resultText = say(bidder, "Du hattest zu wenig und verlierst einen Würfel!",
+        `${bidder.name} hatte zu wenig und verliert einen Würfel!`);
+    } else {
+      loserIdx = challengerIdx;
+      resultText = say(challenger, "Du lagst falsch und verlierst einen Würfel!",
+        `${challenger.name} lag falsch und verliert einen Würfel!`);
+    }
+  } else {
+    log(say(challenger, "Du rufst", `${challenger.name} ruft`) +
+      ` CALZA! Gezählt wurden ${actual} passende Würfel (Gebot: ${bid.qty}).`, true);
+    if (actual === bid.qty && challenger.dice.length < 5) {
+      challenger.dice.push(1);
+      resultText = say(challenger, "Du lagst genau richtig und erhältst einen Würfel zurück!",
+        `${challenger.name} lag genau richtig und erhält einen Würfel zurück!`);
+    } else if (actual === bid.qty) {
+      resultText = say(challenger, "Du lagst genau richtig (du hast bereits 5 Würfel).",
+        `${challenger.name} lag genau richtig (hat bereits 5 Würfel).`);
+    } else {
+      loserIdx = challengerIdx;
+      resultText = say(challenger, "Du lagst daneben und verlierst einen Würfel!",
+        `${challenger.name} lag daneben und verliert einen Würfel!`);
+    }
+  }
+
+  // Würfel abgeben; wer verloren hat, beginnt. Bei Calza beginnt immer der Rufer
+  let nextStarter = challengerIdx;
+  let palificoNext = false;
+  if (loserIdx !== null) {
+    state.players[loserIdx].dice.pop();
+    if (type === "dudo") nextStarter = loserIdx;
+    palificoNext = checkPalifico(loserIdx);
+  }
+  log(resultText);
+  state.lastResult = "Letzte Runde: " + resultText;
+
+  // Spielende?
+  const alive = activePlayers();
+  if (alive.length === 1) {
+    state.gameOver = true;
+    log("🏆 " + say(alive[0], "Du hast das Spiel gewonnen!", `${alive[0].name} hat das Spiel gewonnen!`), true);
+    render();
+    return;
+  }
+
+  render();
+  setTimeout(() => startRound(nextStarter, palificoNext), NEXT_ROUND_DELAY);
+}
+
+// Lässt einen Bot nach einer kurzen Pause ziehen, wenn er an der Reihe ist
+function scheduleBotIfNeeded() {
+  if (state.gameOver || state.revealAll) return;
+  const current = state.players[state.turnIndex];
+  if (!current.isBot) return;
+  setTimeout(() => runBotTurn(current), BOT_DELAY);
+}
+
+// Führt den Zug aus, den der Bot gewählt hat
+function runBotTurn(bot) {
+  if (state.gameOver || state.revealAll) return;
+  const action = chooseBotAction(bot);
+  if (action.type === "bid") {
+    applyBid(action.qty, action.face, bot.id);
+  } else {
+    resolveChallenge(action.type, bot.id);
+  }
+}
+
+// Wird beim Klick auf «Gebot abgeben» ausgeführt
 function onHumanBid() {
   el.errorMsg.textContent = "";
   const qty = Number(el.bidQty.value);
@@ -227,234 +418,141 @@ function onHumanBid() {
   if (err) el.errorMsg.textContent = err;
 }
 
-function resolveChallenge(type, challengerIdx) {
-  if (!state.currentBid) return;
-  state.revealAll = true;
-  render();
-
-  const bid = state.currentBid;
-  const actual = countMatchingDice(bid.face);
-  const bidder = state.players[bid.playerIndex];
-  const challenger = state.players[challengerIdx];
-
-  let nextStarter = challengerIdx;
-  let triggeredPalificoFor = null;
-
-  if (type === "dudo") {
-    log(`${challenger.name} ruft DUDO! Gezählt wurden ${actual} passende Würfel (Gebot: ${bid.qty}).`, true);
-    if (actual < bid.qty) {
-      bidder.dice.pop();
-      nextStarter = bid.playerIndex;
-      log(`${bidder.name} hatte zu wenig und verliert einen Würfel!`);
-      if (bidder.dice.length === 1 && !bidder.usedPalifico) {
-        bidder.usedPalifico = true;
-        triggeredPalificoFor = bid.playerIndex;
-      }
-    } else {
-      challenger.dice.pop();
-      nextStarter = challengerIdx;
-      log(`${challenger.name} lag falsch und verliert einen Würfel!`);
-      if (challenger.dice.length === 1 && !challenger.usedPalifico) {
-        challenger.usedPalifico = true;
-        triggeredPalificoFor = challengerIdx;
-      }
-    }
-  } else if (type === "calza") {
-    log(`${challenger.name} ruft CALZA! Gezählt wurden ${actual} passende Würfel (Gebot: ${bid.qty}).`, true);
-    if (actual === bid.qty) {
-      if (challenger.dice.length < 5) {
-        challenger.dice.push(1);
-        log(`${challenger.name} lag exakt richtig und erhält einen Würfel zurück!`);
-      } else {
-        log(`${challenger.name} lag exakt richtig (hat bereits 5 Würfel).`);
-      }
-    } else {
-      challenger.dice.pop();
-      log(`${challenger.name} lag daneben und verliert einen Würfel!`);
-      if (challenger.dice.length === 1 && !challenger.usedPalifico) {
-        challenger.usedPalifico = true;
-        triggeredPalificoFor = challengerIdx;
-      }
-    }
-    nextStarter = challengerIdx;
-  }
-
-  const alive = activePlayers();
-  if (alive.length === 1) {
-    state.gameOver = true;
-    log(`🏆 ${alive[0].name} hat das Spiel gewonnen!`, true);
-    render();
-    return;
-  }
-
-  setTimeout(() => {
-    if (state.gameOver) return;
-    const palificoNext = triggeredPalificoFor !== null;
-    const starter = palificoNext ? triggeredPalificoFor : nextStarter;
-    startRound(starter, palificoNext);
-  }, 1700);
+// Setzt bei «Alle Zusatzregeln aktivieren» alle Häkchen
+function onAllRulesClick() {
+  el.rulePacos.checked = true;
+  el.ruleCalza.checked = true;
+  el.rulePalifico.checked = true;
 }
 
-function scheduleBotIfNeeded() {
-  if (state.gameOver || state.revealAll) return;
-  const current = state.players[state.turnIndex];
-  if (!current.isBot) return;
+// =====================================================================
+// ANZEIGE (ändert das HTML)
+// =====================================================================
 
-  setTimeout(() => {
-    if (state.gameOver || state.revealAll) return;
-    runBotTurn(current);
-  }, 750);
+// Wählt den Text: «Du»-Form für den Menschen, sonst die Form mit dem Namen
+function say(player, youText, otherText) {
+  return player.isBot ? otherText : youText;
 }
 
-function runBotTurn(bot) {
-  const botIdx = bot.id;
-  const totalDice = state.players.reduce((sum, p) => sum + p.dice.length, 0);
-  const foreignDice = totalDice - bot.dice.length;
-
-  // Erstes Gebot der Runde
-  if (!state.currentBid) {
-    const counts = {};
-    for (const d of bot.dice) counts[d] = (counts[d] || 0) + 1;
-
-    let bestFace = 2;
-    let bestScore = -1;
-    for (let f = 1; f <= 6; f++) {
-      if (f === 1 && state.rules.pacos && !state.isPalificoRound) continue;
-      const own = (counts[f] || 0) + (onesAreWild() && f !== 1 ? (counts[1] || 0) : 0);
-      const score = own + Math.random() * 1.2;
-      if (score > bestScore) {
-        bestScore = score;
-        bestFace = f;
-      }
-    }
-    const qty = Math.max(1, Math.round((counts[bestFace] || 1) + foreignDice / 3 + (Math.random() < 0.25 ? 1 : 0)));
-    applyBid(qty, bestFace, botIdx);
-    return;
-  }
-
-  const bid = state.currentBid;
-  const wild = onesAreWild() && bid.face !== 1;
-  const ownMatching = bot.dice.filter(d => d === bid.face || (wild && d === 1)).length;
-  const prob = wild ? 2 / 6 : 1 / 6;
-  const expected = ownMatching + foreignDice * prob;
-  const bluffFactor = (Math.random() - 0.45) * 1.4; // Zufall & Bluff
-
-  // Calza prüfen, wenn Regel aktiv und Gebot exakt der Erwartung entspricht
-  if (
-    state.rules.calza &&
-    bid.playerIndex !== botIdx &&
-    Math.abs(bid.qty - Math.round(expected)) === 0 &&
-    Math.random() < 0.15
-  ) {
-    resolveChallenge("calza", botIdx);
-    return;
-  }
-
-  // Dudo, wenn Gebot deutlich über Erwartung liegt
-  if (bid.qty > expected + 1.15 + bluffFactor) {
-    resolveChallenge("dudo", botIdx);
-    return;
-  }
-
-  // Sonst erhöhen: bevorzugte Augenzahl des Bots suchen
-  const counts = {};
-  for (const d of bot.dice) counts[d] = (counts[d] || 0) + 1;
-
-  const candidates = [];
-  if (state.isPalificoRound && bot.dice.length > 1) {
-    candidates.push({ qty: bid.qty + 1, face: bid.face });
-  } else {
-    for (let f = 1; f <= 6; f++) {
-      for (let q = bid.qty; q <= bid.qty + 3; q++) {
-        if (!isBidValid(q, f, botIdx)) {
-          const ownF = (counts[f] || 0) + (onesAreWild() && f !== 1 ? (counts[1] || 0) : 0);
-          candidates.push({ qty: q, face: f, pref: ownF - q * 0.4 + Math.random() });
-        }
-      }
-    }
-  }
-
-  if (candidates.length === 0) {
-    resolveChallenge("dudo", botIdx);
-    return;
-  }
-
-  candidates.sort((a, b) => (b.pref ?? 0) - (a.pref ?? 0));
-  const pick = candidates[0];
-  applyBid(pick.qty, pick.face, botIdx);
+// Gibt den Namen einer Augenzahl zurück, z. B. 3 → «Dreier»
+function faceName(face) {
+  const names = { 1: "Einer", 2: "Zweier", 3: "Dreier", 4: "Vierer", 5: "Fünfer", 6: "Sechser" };
+  return names[face];
 }
 
-function render() {
+// Macht aus einem Gebot einen Text, z. B. «4 × Dreier (von Maja)»
+function formatBid(bid) {
+  if (!bid) return "Noch kein Gebot";
+  const player = state.players[bid.playerIndex];
+  const from = say(player, "dir", player.name);
+  return `${bid.qty} × ${faceName(bid.face)} (von ${from})`;
+}
+
+// Schreibt eine Zeile ins Protokoll (neueste Zeile oben)
+function log(msg, highlight = false) {
+  const p = document.createElement("p");
+  p.textContent = msg;
+  if (highlight) p.classList.add("highlight");
+  el.logBox.prepend(p);
+}
+
+// Leert das Protokoll
+function clearLog() {
+  el.logBox.innerHTML = "";
+}
+
+// Zeigt das aktuelle Gebot und wer am Zug ist
+function renderBidBox() {
   el.currentBidText.textContent = formatBid(state.currentBid);
-
-  const current = state.players[state.turnIndex];
   if (state.gameOver) {
     el.turnInfo.textContent = "Spiel beendet.";
   } else if (state.revealAll) {
     el.turnInfo.textContent = "Aufdeckung läuft...";
   } else {
-    el.turnInfo.textContent = `Am Zug: ${current.name}`;
+    el.turnInfo.textContent = `Am Zug: ${state.players[state.turnIndex].name}`;
   }
+}
 
+// Zeigt die Schilder oben rechts (Palifico, Pacos)
+function renderTags() {
   el.roundTags.innerHTML = "";
-  if (state.isPalificoRound) {
+  const texts = [];
+  if (state.isPalificoRound) texts.push("PALIFICO-RUNDE");
+  texts.push(onesAreWild() ? "1 = Paco (Joker)" : "Einer keine Joker (Palifico)");
+  for (const text of texts) {
     const b = document.createElement("span");
     b.className = "badge";
-    b.textContent = "PALIFICO-RUNDE";
+    b.textContent = text;
     el.roundTags.appendChild(b);
   }
-  if (state.rules.pacos) {
-    const b = document.createElement("span");
-    b.className = "badge";
-    b.textContent = state.isPalificoRound ? "Pacos inaktiv (Palifico)" : "1 = Paco (Joker)";
-    el.roundTags.appendChild(b);
-  }
+}
 
+// Schaltet die Knöpfe ein oder aus, je nachdem ob der Mensch dran ist
+function renderControls() {
   const isHumanTurn = !state.gameOver && !state.revealAll && state.turnIndex === 0;
   el.humanControls.style.opacity = isHumanTurn ? "1" : "0.5";
   el.btnBid.disabled = !isHumanTurn;
   el.btnDudo.disabled = !isHumanTurn || !state.currentBid;
   el.btnCalza.disabled =
     !isHumanTurn || !state.rules.calza || !state.currentBid || state.currentBid.playerIndex === 0;
+}
 
+// Erstellt ein Würfel-Element. value = null bedeutet verdeckt («?»)
+function createDieElement(value) {
+  const d = document.createElement("div");
+  d.className = "die";
+  if (value === null) {
+    d.textContent = "?";
+    return d;
+  }
+  if (value === 1 && onesAreWild()) d.classList.add("paco");
+  if (state.currentBid && diceMatches(value, state.currentBid.face)) d.classList.add("match");
+  d.textContent = value;
+  return d;
+}
+
+// Erstellt die Karte eines Spielers mit Name und Würfeln
+function createPlayerCard(p, idx) {
+  const card = document.createElement("div");
+  card.className = "player-card";
+  if (idx === state.turnIndex && !state.gameOver) card.classList.add("active");
+  if (p.dice.length === 0) card.classList.add("eliminated");
+
+  const title = document.createElement("div");
+  title.innerHTML = `<strong>${p.name}</strong> <span class="sub">(${p.dice.length} Würfel)</span>`;
+  card.appendChild(title);
+
+  const diceRow = document.createElement("div");
+  diceRow.className = "dice-row";
+  const showFaces = !p.isBot || state.revealAll || state.gameOver;
+  if (p.dice.length === 0) {
+    diceRow.innerHTML = `<span class="sub">Ausgeschieden</span>`;
+  }
+  for (const value of p.dice) {
+    diceRow.appendChild(createDieElement(showFaces ? value : null));
+  }
+  card.appendChild(diceRow);
+  return card;
+}
+
+// Zeichnet die ganze Spielanzeige neu
+function render() {
+  renderBidBox();
+  renderTags();
+  renderControls();
   el.playersBoard.innerHTML = "";
   state.players.forEach((p, idx) => {
-    const card = document.createElement("div");
-    card.className = "player-card";
-    if (idx === state.turnIndex && !state.gameOver) card.classList.add("active");
-    if (p.dice.length === 0) card.classList.add("eliminated");
-
-    const title = document.createElement("div");
-    title.innerHTML = `<strong>${p.name}</strong> <span class="sub">(${p.dice.length} Würfel)</span>`;
-    card.appendChild(title);
-
-    const diceRow = document.createElement("div");
-    diceRow.className = "dice-row";
-
-    const showFaces = !p.isBot || state.revealAll || state.gameOver;
-    if (p.dice.length === 0) {
-      diceRow.innerHTML = `<span class="sub">Ausgeschieden</span>`;
-    } else if (!showFaces) {
-      p.dice.forEach(() => {
-        const d = document.createElement("div");
-        d.className = "die";
-        d.textContent = "?";
-        diceRow.appendChild(d);
-      });
-    } else {
-      p.dice.forEach(val => {
-        const d = document.createElement("div");
-        d.className = "die";
-        if (val === 1 && onesAreWild()) d.classList.add("paco");
-        if (state.currentBid && (val === state.currentBid.face || (val === 1 && onesAreWild()))) {
-          d.classList.add("match");
-        }
-        d.textContent = val;
-        diceRow.appendChild(d);
-      });
-    }
-
-    card.appendChild(diceRow);
-    el.playersBoard.appendChild(card);
+    el.playersBoard.appendChild(createPlayerCard(p, idx));
   });
 }
+
+// =====================================================================
+// START: Knöpfe mit Funktionen verbinden
+// =====================================================================
+
+el.btnAllRules.addEventListener("click", onAllRulesClick);
+el.btnStart.addEventListener("click", startGame);
+el.btnReset.addEventListener("click", () => location.reload());
+el.btnBid.addEventListener("click", onHumanBid);
+el.btnDudo.addEventListener("click", () => resolveChallenge("dudo", 0));
+el.btnCalza.addEventListener("click", () => resolveChallenge("calza", 0));
