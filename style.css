@@ -1,31 +1,173 @@
-/* Grundlegendes Aussehen der Seite */
+:root {
+  --bg: #16120e;
+  --surface: #231c15;
+  --surface-2: #2e241b;
+  --accent: #d99b26;
+  --accent-hover: #ebb03c;
+  --text: #f5efe6;
+  --muted: #b8aa96;
+  --danger: #c94a38;
+  --success: #3c8d5c;
+  --border: rgba(245, 239, 230, 0.14);
+}
+
+* { box-sizing: border-box; }
+
 body {
-  font-family: Arial, sans-serif;
-  text-align: center;
-  background-color: #f0f0f0;
+  margin: 0;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: radial-gradient(circle at top, #2a2016, var(--bg) 70%);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 20px;
 }
 
-/* Ein einzelner Würfel (vorerst nur ein Kästchen mit einer Zahl) */
-.die {
-  display: inline-block;
-  width: 50px;
-  height: 50px;
-  line-height: 50px;
-  margin: 5px;
-  font-size: 28px;
-  font-weight: bold;
-  background-color: white;
-  border: 2px solid black;
+.app {
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+h1 { margin: 0; font-size: 1.7rem; letter-spacing: 0.5px; }
+.sub { color: var(--muted); font-size: 0.92rem; }
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+  margin-bottom: 16px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.95rem; }
+
+select, input[type="number"] {
+  width: 100%;
+  padding: 9px 12px;
   border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 1rem;
 }
 
-/* Ein Gegner mit seiner Würfelanzahl */
-.opponent {
-  margin: 5px;
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
 }
+.toggle-row:last-child { border-bottom: none; }
 
 button {
-  font-size: 20px;
-  padding: 10px 20px;
-  margin-top: 20px;
+  background: var(--accent);
+  color: #16110a;
+  border: none;
+  border-radius: 9px;
+  padding: 10px 16px;
+  font-weight: 700;
+  cursor: pointer;
+  font-size: 0.95rem;
 }
+button:hover:not(:disabled) { background: var(--accent-hover); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.secondary {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+button.danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.players-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.player-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+}
+.player-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.player-card.eliminated { opacity: 0.45; }
+
+.dice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.die {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  background: #fff8eb;
+  color: #1c150e;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 1rem;
+  box-shadow: 0 2px 0 #b89f72;
+}
+.die.paco { background: #ffe4a3; outline: 2px solid var(--accent); }
+.die.match { background: #c7f0d5; outline: 2px solid var(--success); }
+
+.bid-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface-2);
+  padding: 14px;
+  border-radius: 12px;
+  margin-bottom: 14px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: rgba(217, 155, 38, 0.2);
+  color: var(--accent);
+}
+
+.log {
+  max-height: 170px;
+  overflow-y: auto;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.log p { margin: 4px 0; }
+.log p.highlight { color: var(--text); font-weight: 600; }
+
+.hidden { display: none; }

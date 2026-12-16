@@ -1,24 +1,102 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Perudo</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Perudo – Würfelspiel</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <h1>Perudo</h1>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Perudo</h1>
+        <div class="sub">Würfelspiel mit Pacos, Calza, Palifico &amp; KI-Gegnern</div>
+      </div>
+      <button id="btnReset" class="secondary hidden">Neues Spiel</button>
+    </header>
 
-  <!-- Hier werden die Gegner angezeigt (Würfel verdeckt) -->
-  <section id="opponents"></section>
+    <!-- SETUP -->
+    <section id="setupScreen" class="panel">
+      <h2>Spiel einrichten</h2>
+      <div class="grid-2">
+        <div>
+          <label for="playerCount">Anzahl Spieler (2–6)</label>
+          <select id="playerCount">
+            <option value="2">2 Spieler (Du + 1 Bot)</option>
+            <option value="3">3 Spieler (Du + 2 Bots)</option>
+            <option value="4" selected>4 Spieler (Du + 3 Bots)</option>
+            <option value="5">5 Spieler (Du + 4 Bots)</option>
+            <option value="6">6 Spieler (Du + 5 Bots)</option>
+          </select>
+        </div>
+        <div>
+          <label>Zusatzregeln</label>
+          <div class="toggle-row">
+            <span>Pacos (Einer als Joker &amp; Sondergebote)</span>
+            <input type="checkbox" id="rulePacos" />
+          </div>
+          <div class="toggle-row">
+            <span>Calza (Exaktes Gebot ansagen)</span>
+            <input type="checkbox" id="ruleCalza" />
+          </div>
+          <div class="toggle-row">
+            <span>Palifico (1-Würfel-Runde)</span>
+            <input type="checkbox" id="rulePalifico" />
+          </div>
+        </div>
+      </div>
+      <div style="margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap;">
+        <button id="btnStart">Spiel starten</button>
+        <button id="btnAllRules" type="button" class="secondary">Alle Zusatzregeln aktivieren</button>
+      </div>
+    </section>
 
-  <!-- Hier werden die eigenen Würfel angezeigt -->
-  <section>
-    <h2>Deine Würfel</h2>
-    <div id="my-dice"></div>
-  </section>
+    <!-- GAME -->
+    <section id="gameScreen" class="hidden">
+      <div class="panel">
+        <div class="bid-box">
+          <div>
+            <div class="sub">Aktuelles Gebot</div>
+            <div id="currentBidText" style="font-size: 1.35rem; font-weight: 800;">Noch kein Gebot</div>
+            <div id="turnInfo" class="sub" style="margin-top: 4px;"></div>
+          </div>
+          <div id="roundTags" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
+        </div>
 
-  <button id="roll-button">Würfeln</button>
+        <div id="humanControls" class="grid-2" style="align-items: end;">
+          <div>
+            <label for="bidQty">Anzahl</label>
+            <input type="number" id="bidQty" min="1" value="1" />
+          </div>
+          <div>
+            <label for="bidFace">Augenzahl</label>
+            <select id="bidFace">
+              <option value="1">1 (Paco)</option>
+              <option value="2" selected>2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+              <option value="6">6</option>
+            </select>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; grid-column: 1 / -1;">
+            <button id="btnBid">Gebot abgeben</button>
+            <button id="btnDudo" class="danger">Dudo!</button>
+            <button id="btnCalza" class="secondary">Calza!</button>
+          </div>
+        </div>
+        <div id="errorMsg" style="color: #ff8a7a; margin-top: 8px; font-weight: 600;"></div>
+      </div>
+
+      <div id="playersBoard" class="players-grid panel"></div>
+
+      <div class="panel">
+        <h3 style="margin-top: 0;">Spielprotokoll</h3>
+        <div id="logBox" class="log"></div>
+      </div>
+    </section>
+  </div>
 
   <script src="game.js"></script>
 </body>
