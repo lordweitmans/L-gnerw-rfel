@@ -13,7 +13,10 @@
         <h1>Perudo</h1>
         <div class="sub">Würfelspiel mit Pacos, Calza, Palifico &amp; KI-Gegnern</div>
       </div>
-      <button id="btnReset" class="secondary hidden">Neues Spiel</button>
+      <div class="header-buttons">
+        <button id="btnRules" class="secondary">Spielregeln</button>
+        <button id="btnReset" class="secondary hidden">Neues Spiel</button>
+      </div>
     </header>
 
     <!-- SETUP -->
@@ -108,6 +111,68 @@
       <h2 id="popupTitle"></h2>
       <div id="popupText"></div>
       <button id="btnContinue">Weiter</button>
+    </div>
+  </div>
+
+  <!-- POPUP: Spielregeln (Text aus regeln.md) -->
+  <div id="rulesPopup" class="popup-overlay rules-overlay hidden">
+    <div class="popup rules">
+      <h2>Spielregeln</h2>
+
+      <h3>Ziel</h3>
+      <p>Jeder Spieler beginnt mit 5 Würfeln. Wer als Letzter noch Würfel hat, gewinnt.</p>
+
+      <h3>Ablauf einer Runde</h3>
+      <ol>
+        <li>Alle würfeln verdeckt. Jeder sieht nur seine eigenen Würfel.</li>
+        <li>Der Startspieler macht ein Gebot: eine <b>Anzahl</b> und eine <b>Augenzahl</b>, z. B. «vier Dreier».
+          Das heisst: Auf dem ganzen Tisch liegen <b>mindestens</b> vier Dreier.</li>
+        <li>Der nächste Spieler muss <b>erhöhen</b> oder <b>«Dudo!»</b> rufen (er glaubt, das Gebot stimmt nicht).</li>
+      </ol>
+
+      <h3>Einer sind Joker («Pacos»)</h3>
+      <p>Einer zählen bei jedem Gebot als die gebotene Augenzahl mit.
+        Beispiel: Gebot «vier Dreier», auf dem Tisch liegen zwei Dreier und zwei Einer → das Gebot stimmt.</p>
+
+      <h3>Erhöhen</h3>
+      <ul>
+        <li><b>Höhere Anzahl</b>, Augenzahl frei (z. B. «vier Dreier» → «fünf Zweier»), oder</li>
+        <li><b>gleiche Anzahl, höhere Augenzahl</b> (z. B. «vier Dreier» → «vier Fünfer»).</li>
+      </ul>
+
+      <h3>Dudo – Aufdecken</h3>
+      <ul>
+        <li>Alle Würfel werden aufgedeckt. Gezählt wird die gebotene Augenzahl plus alle Einer.</li>
+        <li><b>Weniger als geboten:</b> Wer geboten hat, verliert einen Würfel.</li>
+        <li><b>Gleich viele oder mehr:</b> Wer Dudo gerufen hat, verliert einen Würfel.</li>
+        <li>Wer einen Würfel verloren hat, beginnt die nächste Runde. Wer keine Würfel mehr hat, scheidet aus.</li>
+      </ul>
+
+      <h3>Zusatzregeln (beim Einrichten ankreuzen)</h3>
+      <p><b>Pacos – Gebote auf Einer</b></p>
+      <ul>
+        <li>Das erste Gebot einer Runde darf nicht auf Einer sein.</li>
+        <li>Wechsel <b>auf</b> Einer: Anzahl halbieren und aufrunden («sieben Vierer» → mindestens «vier Einer»).</li>
+        <li>Wechsel <b>von</b> Einern: Anzahl verdoppeln plus 1 («drei Einer» → mindestens «sieben Vierer»).</li>
+        <li>Bei Geboten auf Einer werden nur Einer gezählt.</li>
+      </ul>
+      <p><b>Calza</b></p>
+      <ul>
+        <li>Statt Dudo kann man «Calza» rufen: Man glaubt, das Gebot stimmt <b>genau</b>.
+          Wer das Gebot gemacht hat, darf nicht Calza rufen.</li>
+        <li><b>Genau richtig:</b> Man bekommt einen Würfel zurück (höchstens 5). <b>Falsch:</b> Man verliert einen Würfel.</li>
+        <li>Wer Calza gerufen hat, beginnt die nächste Runde.</li>
+      </ul>
+      <p><b>Palifico</b></p>
+      <ul>
+        <li>Fällt ein Spieler zum ersten Mal auf <b>einen einzigen Würfel</b>, ist die nächste Runde eine Palifico-Runde. Er beginnt sie.</li>
+        <li>In der Palifico-Runde sind Einer <b>keine</b> Joker, und der Startspieler darf auch auf Einer bieten.</li>
+        <li>Die Augenzahl darf nicht gewechselt werden, nur die Anzahl wird erhöht.
+          Ausnahme: Wer selbst nur noch einen Würfel hat, darf die Augenzahl ändern.</li>
+        <li>Jeder Spieler löst Palifico nur einmal pro Spiel aus.</li>
+      </ul>
+
+      <button id="btnCloseRules">Schliessen</button>
     </div>
   </div>
 

@@ -350,4 +350,29 @@ button.danger {
   to   { transform: translateY(0); opacity: 1; }
 }
 
+/* Knöpfe oben rechts nebeneinander */
+.header-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+/* ===== Fenster mit den Spielregeln ===== */
+/* Steht in der Mitte (nicht unten wie das Ergebnis-Popup) */
+.rules-overlay {
+  align-items: center;
+  background: rgba(0, 0, 0, 0.6);
+}
+/* Breiter als das Ergebnis-Popup, Text links, scrollbar wenn er zu lang ist */
+.popup.rules {
+  max-width: 680px;
+  max-height: 85vh;
+  overflow-y: auto;
+  text-align: left;
+}
+.popup.rules h2 { text-align: center; }
+.popup.rules h3 { color: var(--accent); margin: 18px 0 6px; font-size: 1.05rem; }
+.popup.rules p, .popup.rules li { font-size: 0.95rem; line-height: 1.5; }
+.popup.rules ul, .popup.rules ol { margin: 4px 0; padding-left: 22px; }
+.popup.rules button { display: block; margin: 18px auto 0; }
+
 .hidden { display: none; }

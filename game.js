@@ -75,6 +75,9 @@ const el = {
   popupTitle: document.getElementById("popupTitle"),
   popupText: document.getElementById("popupText"),
   btnContinue: document.getElementById("btnContinue"),
+  btnRules: document.getElementById("btnRules"),
+  rulesPopup: document.getElementById("rulesPopup"),
+  btnCloseRules: document.getElementById("btnCloseRules"),
   playersBoard: document.getElementById("playersBoard"),
   logBox: document.getElementById("logBox")
 };
@@ -565,6 +568,16 @@ function showPopup(title, lines, buttonText) {
   el.resultPopup.classList.remove("hidden");
 }
 
+// Zeigt das Fenster mit den Spielregeln
+function showRules() {
+  el.rulesPopup.classList.remove("hidden");
+}
+
+// Versteckt das Fenster mit den Spielregeln
+function hideRules() {
+  el.rulesPopup.classList.add("hidden");
+}
+
 // Versteckt das Popup wieder
 function hidePopup() {
   el.resultPopup.classList.add("hidden");
@@ -741,4 +754,6 @@ el.btnBid.addEventListener("click", onHumanBid);
 el.btnDudo.addEventListener("click", () => resolveChallenge("dudo", 0));
 el.btnCalza.addEventListener("click", () => resolveChallenge("calza", 0));
 el.btnContinue.addEventListener("click", onContinueClick);
+el.btnRules.addEventListener("click", showRules);
+el.btnCloseRules.addEventListener("click", hideRules);
 renderAvatarChoice();
