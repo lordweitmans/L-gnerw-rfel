@@ -131,6 +131,64 @@ button.danger {
 /* Ausgeschiedene Spieler werden blass */
 .player-card.eliminated { opacity: 0.4; }
 
+/* Kopfzeile: Profilbild und Name nebeneinander */
+.player-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* Rundes Profilbild der Bots */
+.avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.7rem;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+}
+
+/* Platz für die Sprechblase (bleibt frei, wenn der Bot nichts sagt) */
+.speech-area {
+  min-height: 46px;
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+/* Sprechblase: weisse Blase mit kleiner Spitze nach oben zum Profilbild */
+.speech {
+  position: relative;
+  background: #fffdf6;
+  color: #1c150e;
+  font-weight: 700;
+  padding: 7px 14px;
+  border-radius: 14px;
+  opacity: 0.55;            /* ältere Aussagen sind blasser */
+}
+.speech::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  margin-left: -8px;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 8px solid #fffdf6;
+}
+/* Die neueste Aussage ist voll sichtbar */
+.speech.newest { opacity: 1; }
+/* Eine neue Aussage springt kurz auf */
+.speech.pop { animation: bubble-pop 0.3s ease-out; }
+@keyframes bubble-pop {
+  from { transform: scale(0.3); }
+  to   { transform: scale(1); }
+}
+
 /* Reihe mit den Würfeln eines Spielers */
 .dice-row {
   display: flex;

@@ -2,8 +2,14 @@
 // SPIELDATEN
 // =====================================================================
 
-// Namen der Computergegner
-const BOT_NAMES = ["Elena", "Bruno", "Maja", "Lukas", "Tara"];
+// Die Computergegner: Name, Profilbild (Emoji) und Hintergrundfarbe des Bildes
+const BOTS = [
+  { name: "Elena", avatar: "🦊", color: "#e07a3f" },
+  { name: "Bruno", avatar: "🐻", color: "#8a5a3b" },
+  { name: "Maja",  avatar: "🦉", color: "#6b5ca5" },
+  { name: "Lukas", avatar: "🐯", color: "#d9a326" },
+  { name: "Tara",  avatar: "🐸", color: "#3f9a5a" }
+];
 
 // Wartezeit, bevor ein Computergegner seinen Zug macht (in Millisekunden)
 const BOT_DELAY = 2500;
@@ -17,6 +23,9 @@ let animateDice = false;
 // Nummer des Spielers, dessen Würfel gerade aufgedeckt werden (nur Anzeige)
 let animatePlayerIndex = null;
 
+// true = die neueste Sprechblase beim nächsten Zeichnen aufspringen lassen (nur Anzeige)
+let animateSpeech = false;
+
 // Der ganze Spielzustand an einem Ort
 const state = {
   players: [],
@@ -27,7 +36,8 @@ const state = {
   isPalificoRound: false,
   revealAll: false,      // true = es wird gerade aufgedeckt, niemand darf ziehen
   gameOver: false,
-  nextRound: null        // Wer beginnt nach «Weiter»: { starter, palifico }
+  nextRound: null,       // Wer beginnt nach «Weiter»: { starter, palifico }
+  lastSpeaker: null      // Wer hat zuletzt etwas gesagt? (für die Sprechblase)
 };
 
 // Alle HTML-Elemente, die wir brauchen
@@ -282,9 +292,13 @@ function startGame() {
   };
   state.players = [];
   for (let i = 0; i < total; i++) {
+    const bot = BOTS[i - 1]; // Für den Menschen (i = 0) gibt es keinen Eintrag
     state.players.push({
       id: i,
-      name: i === 0 ? "Du" : BOT_NAMES[i - 1],
+      name: i === 0 ? "Du" : bot.name,
+      avatar: i === 0 ? null : bot.avatar,
+      color: i === 0 ? null : bot.color,
+      speech: "",         // Was der Spieler zuletzt gesagt hat (Sprechblase)
       isBot: i !== 0,
       dice: rollDice(5),
       usedPalifico: false,
@@ -313,13 +327,22 @@ function startRound(starterIdx, palifico) {
   for (const p of state.players) {
     if (p.dice.length > 0) p.dice = rollDice(p.dice.length);
     p.revealed = false;
+    p.speech = ""; // Sprechblasen der letzten Runde löschen
   }
+  state.lastSpeaker = null;
 
   animateDice = true;
   const palificoText = state.isPalificoRound ? " (PALIFICO!)" : "";
   log(`--- Neue Runde, es beginnt: ${state.players[starterIdx].name}${palificoText} ---`, true);
   render();
   scheduleBotIfNeeded();
+}
+
+// Merkt sich, was ein Spieler sagt, damit es als Sprechblase erscheint
+function setSpeech(playerIdx, text) {
+  state.players[playerIdx].speech = text;
+  state.lastSpeaker = playerIdx;
+  animateSpeech = true;
 }
 
 // Gibt ein Gebot ab. Gibt eine Fehlermeldung zurück, wenn es nicht erlaubt ist
@@ -329,6 +352,7 @@ function applyBid(qty, face, playerIdx) {
 
   const player = state.players[playerIdx];
   state.currentBid = { qty, face, playerIndex: playerIdx };
+  setSpeech(playerIdx, `${qty} × ${faceName(face)}`);
   log(say(player, "Du bietest", `${player.name} bietet`) + `: ${qty} × ${faceName(face)}.`);
   state.turnIndex = nextActiveIndex(playerIdx);
   render();
@@ -346,6 +370,7 @@ function callText(type, challenger) {
 function resolveChallenge(type, challengerIdx) {
   if (!state.currentBid) return;
   state.revealAll = true;
+  setSpeech(challengerIdx, type === "dudo" ? "Dudo!" : "Calza!");
   const bid = state.currentBid;
   log(`${callText(type, state.players[challengerIdx])} (Gebot: ${bid.qty} × ${faceName(bid.face)})`, true);
   render();
@@ -601,6 +626,37 @@ function createCupElement(diceCount) {
   return cup;
 }
 
+// Erstellt die Kopfzeile eines Spielers: Profilbild (nur Bots), Name, Anzahl Würfel
+function createPlayerHeader(p) {
+  const header = document.createElement("div");
+  header.className = "player-header";
+  if (p.avatar) {
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.style.background = p.color;
+    avatar.textContent = p.avatar;
+    header.appendChild(avatar);
+  }
+  const name = document.createElement("div");
+  name.innerHTML = `<strong>${p.name}</strong> <span class="sub">(${p.dice.length} Würfel)</span>`;
+  header.appendChild(name);
+  return header;
+}
+
+// Erstellt die Sprechblase mit dem, was der Bot zuletzt gesagt hat
+function createSpeechBubble(p, idx) {
+  const area = document.createElement("div");
+  area.className = "speech-area"; // Platzhalter, damit die Karte nicht springt
+  if (p.speech === "") return area;
+  const bubble = document.createElement("div");
+  bubble.className = "speech";
+  if (idx === state.lastSpeaker) bubble.classList.add("newest");
+  if (idx === state.lastSpeaker && animateSpeech) bubble.classList.add("pop");
+  bubble.textContent = p.speech;
+  area.appendChild(bubble);
+  return area;
+}
+
 // Erstellt die Karte eines Spielers mit Name und Würfeln
 function createPlayerCard(p, idx) {
   const card = document.createElement("div");
@@ -608,9 +664,8 @@ function createPlayerCard(p, idx) {
   if (idx === state.turnIndex && !state.gameOver) card.classList.add("active");
   if (p.dice.length === 0) card.classList.add("eliminated");
 
-  const title = document.createElement("div");
-  title.innerHTML = `<strong>${p.name}</strong> <span class="sub">(${p.dice.length} Würfel)</span>`;
-  card.appendChild(title);
+  card.appendChild(createPlayerHeader(p));
+  if (p.isBot) card.appendChild(createSpeechBubble(p, idx));
 
   const diceRow = document.createElement("div");
   diceRow.className = "dice-row";
@@ -642,6 +697,7 @@ function render() {
   });
   animateDice = false; // Animation nur einmal abspielen
   animatePlayerIndex = null;
+  animateSpeech = false;
 }
 
 // =====================================================================
