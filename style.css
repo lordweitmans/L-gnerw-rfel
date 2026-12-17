@@ -151,6 +151,29 @@ button.danger {
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
 }
 
+/* Auswahl des eigenen Profilbilds beim Einrichten */
+.avatar-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.avatar-option {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.6rem;
+  background: var(--surface-2);
+  border: 3px solid var(--border);
+}
+.avatar-option:hover:not(:disabled) { background: var(--surface); border-color: var(--muted); }
+/* Das ausgewählte Profilbild bekommt einen goldenen Rand */
+.avatar-option.selected,
+.avatar-option.selected:hover:not(:disabled) {
+  background: #2f7fc1;
+  border-color: var(--accent);
+}
+
 /* Platz für die Sprechblase (bleibt frei, wenn der Bot nichts sagt) */
 .speech-area {
   min-height: 46px;

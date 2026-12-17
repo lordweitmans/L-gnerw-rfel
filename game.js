@@ -11,6 +11,15 @@ const BOTS = [
   { name: "Tara",  avatar: "🐸", color: "#3f9a5a" }
 ];
 
+// Profilbilder, aus denen der menschliche Spieler eines auswählen kann
+const HUMAN_AVATARS = ["😎", "🐼", "🦁", "🐧", "🦄", "🐙", "🤠", "👽", "🐲", "🐨"];
+
+// Hintergrundfarbe für das Profilbild des Menschen
+const HUMAN_COLOR = "#2f7fc1";
+
+// Das Profilbild, das der Mensch gerade ausgewählt hat
+let chosenAvatar = HUMAN_AVATARS[0];
+
 // Wartezeit, bevor ein Computergegner seinen Zug macht (in Millisekunden)
 const BOT_DELAY = 2500;
 
@@ -46,6 +55,7 @@ const el = {
   gameScreen: document.getElementById("gameScreen"),
   btnReset: document.getElementById("btnReset"),
   playerCount: document.getElementById("playerCount"),
+  avatarChoice: document.getElementById("avatarChoice"),
   rulePacos: document.getElementById("rulePacos"),
   ruleCalza: document.getElementById("ruleCalza"),
   rulePalifico: document.getElementById("rulePalifico"),
@@ -296,8 +306,8 @@ function startGame() {
     state.players.push({
       id: i,
       name: i === 0 ? "Du" : bot.name,
-      avatar: i === 0 ? null : bot.avatar,
-      color: i === 0 ? null : bot.color,
+      avatar: i === 0 ? chosenAvatar : bot.avatar,
+      color: i === 0 ? HUMAN_COLOR : bot.color,
       speech: "",         // Was der Spieler zuletzt gesagt hat (Sprechblase)
       isBot: i !== 0,
       dice: rollDice(5),
@@ -498,6 +508,12 @@ function onHumanBid() {
   if (err) el.errorMsg.textContent = err;
 }
 
+// Wird beim Klick auf ein Profilbild ausgeführt: merkt sich die Auswahl
+function onAvatarClick(avatar) {
+  chosenAvatar = avatar;
+  renderAvatarChoice();
+}
+
 // Setzt bei «Alle Zusatzregeln aktivieren» alle Häkchen
 function onAllRulesClick() {
   el.rulePacos.checked = true;
@@ -552,6 +568,20 @@ function showPopup(title, lines, buttonText) {
 // Versteckt das Popup wieder
 function hidePopup() {
   el.resultPopup.classList.add("hidden");
+}
+
+// Zeigt die Knöpfe zum Auswählen des Profilbilds; das gewählte ist markiert
+function renderAvatarChoice() {
+  el.avatarChoice.innerHTML = "";
+  for (const avatar of HUMAN_AVATARS) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "avatar-option";
+    if (avatar === chosenAvatar) button.classList.add("selected");
+    button.textContent = avatar;
+    button.addEventListener("click", () => onAvatarClick(avatar));
+    el.avatarChoice.appendChild(button);
+  }
 }
 
 // Zeigt das aktuelle Gebot und wer am Zug ist
@@ -626,7 +656,7 @@ function createCupElement(diceCount) {
   return cup;
 }
 
-// Erstellt die Kopfzeile eines Spielers: Profilbild (nur Bots), Name, Anzahl Würfel
+// Erstellt die Kopfzeile eines Spielers: Profilbild, Name, Anzahl Würfel
 function createPlayerHeader(p) {
   const header = document.createElement("div");
   header.className = "player-header";
@@ -711,3 +741,4 @@ el.btnBid.addEventListener("click", onHumanBid);
 el.btnDudo.addEventListener("click", () => resolveChallenge("dudo", 0));
 el.btnCalza.addEventListener("click", () => resolveChallenge("calza", 0));
 el.btnContinue.addEventListener("click", onContinueClick);
+renderAvatarChoice();
