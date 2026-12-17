@@ -76,6 +76,7 @@ const el = {
   popupText: document.getElementById("popupText"),
   btnContinue: document.getElementById("btnContinue"),
   btnRules: document.getElementById("btnRules"),
+  btnSound: document.getElementById("btnSound"),
   rulesPopup: document.getElementById("rulesPopup"),
   btnCloseRules: document.getElementById("btnCloseRules"),
   playersBoard: document.getElementById("playersBoard"),
@@ -345,6 +346,7 @@ function startRound(starterIdx, palifico) {
   state.lastSpeaker = null;
 
   animateDice = true;
+  soundRoll();
   const palificoText = state.isPalificoRound ? " (PALIFICO!)" : "";
   log(`--- Neue Runde, es beginnt: ${state.players[starterIdx].name}${palificoText} ---`, true);
   render();
@@ -366,6 +368,7 @@ function applyBid(qty, face, playerIdx) {
   const player = state.players[playerIdx];
   state.currentBid = { qty, face, playerIndex: playerIdx };
   setSpeech(playerIdx, `${qty} × ${faceName(face)}`);
+  soundBid();
   log(say(player, "Du bietest", `${player.name} bietet`) + `: ${qty} × ${faceName(face)}.`);
   state.turnIndex = nextActiveIndex(playerIdx);
   render();
@@ -384,6 +387,8 @@ function resolveChallenge(type, challengerIdx) {
   if (!state.currentBid) return;
   state.revealAll = true;
   setSpeech(challengerIdx, type === "dudo" ? "Dudo!" : "Calza!");
+  if (type === "dudo") soundDudo();
+  else soundCalza();
   const bid = state.currentBid;
   log(`${callText(type, state.players[challengerIdx])} (Gebot: ${bid.qty} × ${faceName(bid.face)})`, true);
   render();
@@ -404,6 +409,7 @@ function revealNextPlayer(order, type, challengerIdx) {
   }
   const idx = order.shift(); // Ersten Spieler aus der Liste nehmen
   state.players[idx].revealed = true;
+  soundReveal();
   animatePlayerIndex = idx;
   render();
   setTimeout(() => revealNextPlayer(order, type, challengerIdx), REVEAL_DELAY);
@@ -456,6 +462,8 @@ function finishChallenge(type, challengerIdx) {
   }
   log(resultText);
   const popupLines = [countText, resultText];
+  if (loserIdx !== null) soundLoseDie();
+  else soundGainDie(); // Calza genau richtig
 
   // Spielende?
   const alive = activePlayers();
@@ -464,6 +472,8 @@ function finishChallenge(type, challengerIdx) {
     const winText = "🏆 " + say(alive[0], "Du hast das Spiel gewonnen!", `${alive[0].name} hat das Spiel gewonnen!`);
     log(winText, true);
     popupLines.push(winText);
+    if (alive[0].isBot) setTimeout(soundGameLost, 900);
+    else setTimeout(soundWin, 900);
     showPopup(title, popupLines, "Neues Spiel");
     return;
   }
@@ -566,6 +576,12 @@ function showPopup(title, lines, buttonText) {
   }
   el.btnContinue.textContent = buttonText;
   el.resultPopup.classList.remove("hidden");
+}
+
+// Schaltet den Ton ein oder aus und ändert die Beschriftung des Knopfs
+function toggleSound() {
+  soundOn = !soundOn;
+  el.btnSound.textContent = soundOn ? "🔊 Ton an" : "🔇 Ton aus";
 }
 
 // Zeigt das Fenster mit den Spielregeln
@@ -755,5 +771,6 @@ el.btnDudo.addEventListener("click", () => resolveChallenge("dudo", 0));
 el.btnCalza.addEventListener("click", () => resolveChallenge("calza", 0));
 el.btnContinue.addEventListener("click", onContinueClick);
 el.btnRules.addEventListener("click", showRules);
+el.btnSound.addEventListener("click", toggleSound);
 el.btnCloseRules.addEventListener("click", hideRules);
 renderAvatarChoice();
