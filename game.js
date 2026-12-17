@@ -76,7 +76,6 @@ const el = {
   popupText: document.getElementById("popupText"),
   btnContinue: document.getElementById("btnContinue"),
   btnRules: document.getElementById("btnRules"),
-  btnSound: document.getElementById("btnSound"),
   rulesPopup: document.getElementById("rulesPopup"),
   btnCloseRules: document.getElementById("btnCloseRules"),
   playersBoard: document.getElementById("playersBoard"),
@@ -578,12 +577,6 @@ function showPopup(title, lines, buttonText) {
   el.resultPopup.classList.remove("hidden");
 }
 
-// Schaltet den Ton ein oder aus und ändert die Beschriftung des Knopfs
-function toggleSound() {
-  soundOn = !soundOn;
-  el.btnSound.textContent = soundOn ? "🔊 Ton an" : "🔇 Ton aus";
-}
-
 // Zeigt das Fenster mit den Spielregeln
 function showRules() {
   el.rulesPopup.classList.remove("hidden");
@@ -771,6 +764,5 @@ el.btnDudo.addEventListener("click", () => resolveChallenge("dudo", 0));
 el.btnCalza.addEventListener("click", () => resolveChallenge("calza", 0));
 el.btnContinue.addEventListener("click", onContinueClick);
 el.btnRules.addEventListener("click", showRules);
-el.btnSound.addEventListener("click", toggleSound);
 el.btnCloseRules.addEventListener("click", hideRules);
 renderAvatarChoice();

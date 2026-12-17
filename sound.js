@@ -4,9 +4,6 @@
 // Es braucht keine Sounddateien.
 // =====================================================================
 
-// Ist der Ton eingeschaltet?
-let soundOn = true;
-
 // Der «Audio-Kontext» ist wie ein kleines Mischpult im Browser.
 // Er wird erst beim ersten Ton erstellt, weil Browser Ton erst nach einem Klick erlauben.
 let audioContext = null;
@@ -24,7 +21,6 @@ function getAudio() {
 // type = Klangfarbe ("sine", "square", "triangle", "sawtooth"),
 // volume = Lautstärke (0 bis 1), delay = Verzögerung in Sekunden
 function playTone(freq, duration, type, volume, delay) {
-  if (!soundOn) return;
   const audio = getAudio();
   const start = audio.currentTime + delay;
 
@@ -47,7 +43,6 @@ function playTone(freq, duration, type, volume, delay) {
 // Spielt ein kurzes Rauschen (für Klacken, Rascheln, Rumpeln)
 // filterFreq = welche Tonhöhe vom Rauschen übrig bleibt (tief = dumpf, hoch = hell)
 function playNoise(duration, volume, delay, filterFreq) {
-  if (!soundOn) return;
   const audio = getAudio();
   const start = audio.currentTime + delay;
 
