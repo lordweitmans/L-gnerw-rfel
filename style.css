@@ -98,45 +98,111 @@ button.danger {
   color: #fff;
 }
 
-.players-grid {
+/* ===== Spieltisch: grüner Filz mit Holzrand ===== */
+.game-table {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  padding: 26px;
+  margin-bottom: 16px;
+  border-radius: 40px;
+  background: radial-gradient(ellipse at center, #2f7a4b 0%, #1f5a36 60%, #163f27 100%);
+  border: 14px solid #6b4423;
+  box-shadow:
+    inset 0 0 40px rgba(0, 0, 0, 0.55),
+    0 0 0 3px #3e2513,
+    0 12px 30px rgba(0, 0, 0, 0.6);
 }
 
+/* Platz eines Spielers am Tisch */
 .player-card {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
   padding: 12px;
+  text-align: center;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
+/* Wer am Zug ist, leuchtet golden */
 .player-card.active {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  box-shadow: 0 0 18px rgba(217, 155, 38, 0.7);
 }
-.player-card.eliminated { opacity: 0.45; }
+/* Ausgeschiedene Spieler werden blass */
+.player-card.eliminated { opacity: 0.4; }
 
+/* Reihe mit den Würfeln eines Spielers */
 .dice-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+  min-height: 70px;
 }
 
+/* ===== Würfel mit Augen ===== */
+/* Ein Würfel ist ein Raster mit 3 × 3 Feldern. In manche Felder kommt ein Auge. */
 .die {
-  width: 34px;
-  height: 34px;
-  border-radius: 7px;
-  background: #fff8eb;
-  color: #1c150e;
+  width: 42px;
+  height: 42px;
+  padding: 5px;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #ffffff, #e9e2d3);
+  box-shadow: 0 3px 0 #b8ad96, 0 5px 8px rgba(0, 0, 0, 0.4);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  place-items: center;
+}
+
+/* Ein Auge (schwarzer Punkt) */
+.pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #1c150e;
+}
+
+/* Einer (Pacos) sind Joker: goldener Würfel */
+.die.paco { background: linear-gradient(145deg, #fff1c4, #f0c75e); }
+.die.paco .pip { background: #8a1c1c; }
+
+/* Würfel, die beim Aufdecken zum Gebot passen, leuchten grün */
+.die.match { outline: 3px solid #5fe08d; outline-offset: 1px; }
+
+/* Kleine Animation, wenn neu gewürfelt oder aufgedeckt wird */
+.die.rolling { animation: roll-in 0.4s ease-out; }
+@keyframes roll-in {
+  from { transform: rotate(-90deg) scale(0.4); opacity: 0; }
+  to   { transform: rotate(0) scale(1); opacity: 1; }
+}
+
+/* ===== Würfelbecher für verdeckte Würfel ===== */
+.cup {
+  position: relative;
+  width: 70px;
+  height: 66px;
+  /* clip-path schneidet ein Trapez aus: oben schmal, unten breit */
+  clip-path: polygon(18% 0, 82% 0, 100% 100%, 0 100%);
+  background: linear-gradient(90deg, #4a2a12, #8b5a2b 45%, #5c3516);
   display: grid;
   place-items: center;
+  color: var(--accent);
   font-weight: 800;
-  font-size: 1rem;
-  box-shadow: 0 2px 0 #b89f72;
+  font-size: 1.1rem;
 }
-.die.paco { background: #ffe4a3; outline: 2px solid var(--accent); }
-.die.match { background: #c7f0d5; outline: 2px solid var(--success); }
+/* Goldener Streifen am Becher */
+.cup::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  height: 5px;
+  background: var(--accent);
+}
 
 .bid-box {
   display: flex;

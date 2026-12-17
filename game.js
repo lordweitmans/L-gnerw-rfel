@@ -11,6 +11,9 @@ const BOT_DELAY = 1000;
 // Wartezeit nach dem Aufdecken, bevor die nächste Runde beginnt
 const NEXT_ROUND_DELAY = 1700;
 
+// true = Würfel beim nächsten Zeichnen mit Animation anzeigen (nur Anzeige)
+let animateDice = false;
+
 // Der ganze Spielzustand an einem Ort
 const state = {
   players: [],
@@ -303,6 +306,7 @@ function startRound(starterIdx, palifico) {
     if (p.dice.length > 0) p.dice = rollDice(p.dice.length);
   }
 
+  animateDice = true;
   clearLog();
   log(state.lastResult);
   const palificoText = state.isPalificoRound ? " (PALIFICO!)" : "";
@@ -329,6 +333,7 @@ function applyBid(qty, face, playerIdx) {
 function resolveChallenge(type, challengerIdx) {
   if (!state.currentBid) return;
   state.revealAll = true;
+  animateDice = true;
 
   const bid = state.currentBid;
   const actual = countMatchingDice(bid.face);
@@ -497,18 +502,40 @@ function renderControls() {
     !isHumanTurn || !state.rules.calza || !state.currentBid || state.currentBid.playerIndex === 0;
 }
 
-// Erstellt ein Würfel-Element. value = null bedeutet verdeckt («?»)
+// Welche der 9 Felder (3 × 3) bei jeder Augenzahl ein Auge haben
+// Felder:  0 1 2
+//          3 4 5
+//          6 7 8
+const PIP_POSITIONS = {
+  1: [4],
+  2: [2, 6],
+  3: [2, 4, 6],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8]
+};
+
+// Erstellt einen Würfel mit Augen
 function createDieElement(value) {
   const d = document.createElement("div");
   d.className = "die";
-  if (value === null) {
-    d.textContent = "?";
-    return d;
-  }
+  if (animateDice) d.classList.add("rolling");
   if (value === 1 && onesAreWild()) d.classList.add("paco");
   if (state.currentBid && diceMatches(value, state.currentBid.face)) d.classList.add("match");
-  d.textContent = value;
+  for (let i = 0; i < 9; i++) {
+    const cell = document.createElement("span");
+    if (PIP_POSITIONS[value].includes(i)) cell.className = "pip";
+    d.appendChild(cell);
+  }
   return d;
+}
+
+// Erstellt einen Würfelbecher, unter dem die Würfel versteckt sind
+function createCupElement(diceCount) {
+  const cup = document.createElement("div");
+  cup.className = "cup";
+  cup.textContent = diceCount;
+  return cup;
 }
 
 // Erstellt die Karte eines Spielers mit Name und Würfeln
@@ -528,8 +555,13 @@ function createPlayerCard(p, idx) {
   if (p.dice.length === 0) {
     diceRow.innerHTML = `<span class="sub">Ausgeschieden</span>`;
   }
-  for (const value of p.dice) {
-    diceRow.appendChild(createDieElement(showFaces ? value : null));
+  if (p.dice.length > 0 && !showFaces) {
+    diceRow.appendChild(createCupElement(p.dice.length));
+  }
+  if (p.dice.length > 0 && showFaces) {
+    for (const value of p.dice) {
+      diceRow.appendChild(createDieElement(value));
+    }
   }
   card.appendChild(diceRow);
   return card;
@@ -544,6 +576,7 @@ function render() {
   state.players.forEach((p, idx) => {
     el.playersBoard.appendChild(createPlayerCard(p, idx));
   });
+  animateDice = false; // Animation nur einmal abspielen
 }
 
 // =====================================================================
