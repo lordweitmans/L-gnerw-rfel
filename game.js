@@ -673,7 +673,7 @@ function createPlayerHeader(p) {
   return header;
 }
 
-// Erstellt die Sprechblase mit dem, was der Bot zuletzt gesagt hat
+// Erstellt die Sprechblase mit dem, was der Spieler zuletzt gesagt hat
 function createSpeechBubble(p, idx) {
   const area = document.createElement("div");
   area.className = "speech-area"; // Platzhalter, damit die Karte nicht springt
@@ -695,7 +695,7 @@ function createPlayerCard(p, idx) {
   if (p.dice.length === 0) card.classList.add("eliminated");
 
   card.appendChild(createPlayerHeader(p));
-  if (p.isBot) card.appendChild(createSpeechBubble(p, idx));
+  card.appendChild(createSpeechBubble(p, idx));
 
   const diceRow = document.createElement("div");
   diceRow.className = "dice-row";
