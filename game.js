@@ -323,6 +323,7 @@ function startGame() {
   el.gameScreen.classList.remove("hidden");
   el.btnReset.classList.remove("hidden");
   log("Neues Spiel gestartet! Jeder Spieler hat 5 Würfel.", true);
+  startMusic();
   startRound(0, false);
 }
 
@@ -471,6 +472,7 @@ function finishChallenge(type, challengerIdx) {
     const winText = "🏆 " + say(alive[0], "Du hast das Spiel gewonnen!", `${alive[0].name} hat das Spiel gewonnen!`);
     log(winText, true);
     popupLines.push(winText);
+    stopMusic(); // Musik aus, damit man die Schlussmelodie hört
     if (alive[0].isBot) setTimeout(soundGameLost, 900);
     else setTimeout(soundWin, 900);
     showPopup(title, popupLines, "Neues Spiel");

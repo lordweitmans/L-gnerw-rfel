@@ -19,8 +19,9 @@ function getAudio() {
 // Spielt einen einzelnen Ton
 // freq = Tonhöhe in Hertz, duration = Länge in Sekunden,
 // type = Klangfarbe ("sine", "square", "triangle", "sawtooth"),
-// volume = Lautstärke (0 bis 1), delay = Verzögerung in Sekunden
-function playTone(freq, duration, type, volume, delay) {
+// volume = Lautstärke (0 bis 1), delay = Verzögerung in Sekunden,
+// output = wohin der Ton geht (ohne Angabe: direkt zu den Lautsprechern)
+function playTone(freq, duration, type, volume, delay, output) {
   const audio = getAudio();
   const start = audio.currentTime + delay;
 
@@ -35,14 +36,14 @@ function playTone(freq, duration, type, volume, delay) {
   gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
 
   oscillator.connect(gain);
-  gain.connect(audio.destination); // zu den Lautsprechern
+  gain.connect(output || audio.destination); // zu den Lautsprechern
   oscillator.start(start);
   oscillator.stop(start + duration);
 }
 
 // Spielt ein kurzes Rauschen (für Klacken, Rascheln, Rumpeln)
 // filterFreq = welche Tonhöhe vom Rauschen übrig bleibt (tief = dumpf, hoch = hell)
-function playNoise(duration, volume, delay, filterFreq) {
+function playNoise(duration, volume, delay, filterFreq, output) {
   const audio = getAudio();
   const start = audio.currentTime + delay;
 
@@ -65,7 +66,7 @@ function playNoise(duration, volume, delay, filterFreq) {
 
   source.connect(filter);
   filter.connect(gain);
-  gain.connect(audio.destination);
+  gain.connect(output || audio.destination);
   source.start(start);
 }
 
@@ -128,4 +129,89 @@ function soundWin() {
 function soundGameLost() {
   const notes = [392, 370, 349, 330];
   notes.forEach((freq, i) => playTone(freq, 0.45, "sawtooth", 0.1, i * 0.35));
+}
+
+// =====================================================================
+// HINTERGRUNDMUSIK
+// Eine kurze Melodie, die immer wieder von vorne gespielt wird (Schleife).
+// =====================================================================
+
+// Tonhöhen (in Hertz) der Noten, die in der Musik vorkommen
+const NOTES = {
+  E2: 82.41, F2: 87.31, G2: 98.0, A2: 110.0, B2: 123.47,
+  C3: 130.81, D3: 146.83, E3: 164.81,
+  G4: 392.0, A4: 440.0, B4: 493.88,
+  C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880.0
+};
+
+// Länge eines Schritts (eine Achtelnote) in Sekunden
+const STEP = 0.22;
+
+// Die Melodie: 32 Achtelnoten (4 Takte). null = Pause
+const MELODY = [
+  "A4", "C5", "E5", "C5", "D5", "E5", "C5", "A4",
+  "G4", "B4", "D5", "B4", "C5", "D5", "B4", "G4",
+  "A4", "C5", "E5", "A5", "G5", "E5", "D5", "C5",
+  "D5", "E5", "C5", "B4", "A4", null, "A4", null
+];
+
+// Die Basslinie: 16 Viertelnoten (4 Takte), jede dauert 2 Schritte
+const BASS = [
+  "A2", "E3", "A2", "E3",
+  "G2", "D3", "G2", "D3",
+  "F2", "C3", "F2", "C3",
+  "E2", "B2", "E2", "E2"
+];
+
+// Lautstärkeregler nur für die Musik (damit man sie sofort stoppen kann)
+let musicGain = null;
+
+// Timer für die nächste Wiederholung der Schleife
+let musicTimer = null;
+
+// Zeitpunkt (Uhr des Mischpults), an dem die nächste Wiederholung beginnt
+let nextLoopTime = 0;
+
+// Startet die Hintergrundmusik (falls sie nicht schon läuft)
+function startMusic() {
+  if (musicTimer !== null) return;
+  const audio = getAudio();
+  musicGain = audio.createGain();
+  musicGain.gain.value = 1;
+  musicGain.connect(audio.destination);
+  nextLoopTime = audio.currentTime + 0.1;
+  playMusicLoop();
+}
+
+// Plant einen Durchgang der Melodie ein und stellt den Timer für den nächsten
+function playMusicLoop() {
+  const audio = getAudio();
+  const offset = nextLoopTime - audio.currentTime; // so lange bis zum Start
+
+  // Melodie
+  MELODY.forEach((note, i) => {
+    if (note !== null) playTone(NOTES[note], STEP * 0.9, "triangle", 0.07, offset + i * STEP, musicGain);
+  });
+  // Bass
+  BASS.forEach((note, i) => {
+    playTone(NOTES[note], STEP * 1.8, "sine", 0.12, offset + i * 2 * STEP, musicGain);
+  });
+  // Rhythmus: leises «Tss» auf jedem zweiten Schritt
+  for (let i = 1; i < MELODY.length; i += 2) {
+    playNoise(0.04, 0.12, offset + i * STEP, 7000, musicGain);
+  }
+
+  // Nächster Durchgang: kurz vor dem Ende dieses Durchgangs einplanen
+  const loopLength = MELODY.length * STEP;
+  nextLoopTime += loopLength;
+  musicTimer = setTimeout(playMusicLoop, (offset + loopLength - 0.5) * 1000);
+}
+
+// Stoppt die Hintergrundmusik sofort
+function stopMusic() {
+  if (musicTimer === null) return;
+  clearTimeout(musicTimer);
+  musicTimer = null;
+  musicGain.disconnect(); // schon eingeplante Töne sind nicht mehr zu hören
+  musicGain = null;
 }
