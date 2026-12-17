@@ -227,7 +227,7 @@ button.danger {
 }
 
 .log {
-  max-height: 170px;
+  max-height: 300px;
   overflow-y: auto;
   font-size: 0.9rem;
   line-height: 1.5;
@@ -235,5 +235,38 @@ button.danger {
 }
 .log p { margin: 4px 0; }
 .log p.highlight { color: var(--text); font-weight: 600; }
+
+/* ===== Popup nach dem Aufdecken ===== */
+/* Dunkelt die Seite leicht ab, der Tisch bleibt aber sichtbar */
+.popup-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: flex-end;     /* Popup unten, damit man die Würfel sieht */
+  justify-content: center;
+  padding: 24px;
+}
+
+/* Das Fenster selbst */
+.popup {
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  padding: 20px 28px;
+  max-width: 460px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+  animation: pop-in 0.25s ease-out;
+}
+.popup h2 { margin: 0 0 10px; color: var(--accent); }
+.popup p { margin: 6px 0; font-size: 1.05rem; }
+.popup button { margin-top: 14px; font-size: 1.1rem; padding: 10px 34px; }
+
+@keyframes pop-in {
+  from { transform: translateY(30px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
 
 .hidden { display: none; }

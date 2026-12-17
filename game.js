@@ -6,10 +6,7 @@
 const BOT_NAMES = ["Elena", "Bruno", "Maja", "Lukas", "Tara"];
 
 // Wartezeit, bevor ein Computergegner seinen Zug macht (in Millisekunden)
-const BOT_DELAY = 1000;
-
-// Wartezeit nach dem Aufdecken, bevor die nächste Runde beginnt
-const NEXT_ROUND_DELAY = 1700;
+const BOT_DELAY = 2500;
 
 // true = Würfel beim nächsten Zeichnen mit Animation anzeigen (nur Anzeige)
 let animateDice = false;
@@ -24,7 +21,7 @@ const state = {
   isPalificoRound: false,
   revealAll: false,      // true = alle Würfel werden aufgedeckt
   gameOver: false,
-  lastResult: ""         // Ergebnis der letzten Runde (für das Protokoll)
+  nextRound: null        // Wer beginnt nach «Weiter»: { starter, palifico }
 };
 
 // Alle HTML-Elemente, die wir brauchen
@@ -48,6 +45,10 @@ const el = {
   btnDudo: document.getElementById("btnDudo"),
   btnCalza: document.getElementById("btnCalza"),
   errorMsg: document.getElementById("errorMsg"),
+  resultPopup: document.getElementById("resultPopup"),
+  popupTitle: document.getElementById("popupTitle"),
+  popupText: document.getElementById("popupText"),
+  btnContinue: document.getElementById("btnContinue"),
   playersBoard: document.getElementById("playersBoard"),
   logBox: document.getElementById("logBox")
 };
@@ -284,14 +285,14 @@ function startGame() {
     });
   }
   state.gameOver = false;
-  state.lastResult = "Neues Spiel gestartet! Jeder Spieler hat 5 Würfel.";
   el.setupScreen.classList.add("hidden");
   el.gameScreen.classList.remove("hidden");
   el.btnReset.classList.remove("hidden");
+  log("Neues Spiel gestartet! Jeder Spieler hat 5 Würfel.", true);
   startRound(0, false);
 }
 
-// Startet eine neue Runde: alle würfeln neu, das Protokoll wird geleert
+// Startet eine neue Runde: alle würfeln neu
 function startRound(starterIdx, palifico) {
   if (state.players[starterIdx].dice.length === 0) {
     starterIdx = nextActiveIndex(starterIdx);
@@ -307,8 +308,6 @@ function startRound(starterIdx, palifico) {
   }
 
   animateDice = true;
-  clearLog();
-  log(state.lastResult);
   const palificoText = state.isPalificoRound ? " (PALIFICO!)" : "";
   log(`--- Neue Runde, es beginnt: ${state.players[starterIdx].name}${palificoText} ---`, true);
   render();
@@ -334,6 +333,7 @@ function resolveChallenge(type, challengerIdx) {
   if (!state.currentBid) return;
   state.revealAll = true;
   animateDice = true;
+  render(); // Alle Würfel aufdecken, so wie sie gewürfelt wurden
 
   const bid = state.currentBid;
   const actual = countMatchingDice(bid.face);
@@ -341,10 +341,12 @@ function resolveChallenge(type, challengerIdx) {
   const challenger = state.players[challengerIdx];
   let loserIdx = null;   // Wer verliert einen Würfel?
   let resultText = "";
+  const callText = say(challenger, "Du rufst", `${challenger.name} ruft`) +
+    ` ${type === "dudo" ? "DUDO" : "CALZA"}!`;
+  const countText = `Gebot: ${bid.qty} × ${faceName(bid.face)}. Gezählt: ${actual}.`;
+  log(`${callText} ${countText}`, true);
 
   if (type === "dudo") {
-    log(say(challenger, "Du rufst", `${challenger.name} ruft`) +
-      ` DUDO! Gezählt wurden ${actual} passende Würfel (Gebot: ${bid.qty}).`, true);
     if (actual < bid.qty) {
       loserIdx = bid.playerIndex;
       resultText = say(bidder, "Du hattest zu wenig und verlierst einen Würfel!",
@@ -355,8 +357,6 @@ function resolveChallenge(type, challengerIdx) {
         `${challenger.name} lag falsch und verliert einen Würfel!`);
     }
   } else {
-    log(say(challenger, "Du rufst", `${challenger.name} ruft`) +
-      ` CALZA! Gezählt wurden ${actual} passende Würfel (Gebot: ${bid.qty}).`, true);
     if (actual === bid.qty && challenger.dice.length < 5) {
       challenger.dice.push(1);
       resultText = say(challenger, "Du lagst genau richtig und erhältst einen Würfel zurück!",
@@ -380,19 +380,32 @@ function resolveChallenge(type, challengerIdx) {
     palificoNext = checkPalifico(loserIdx);
   }
   log(resultText);
-  state.lastResult = "Letzte Runde: " + resultText;
+  const popupLines = [countText, resultText];
 
   // Spielende?
   const alive = activePlayers();
   if (alive.length === 1) {
     state.gameOver = true;
-    log("🏆 " + say(alive[0], "Du hast das Spiel gewonnen!", `${alive[0].name} hat das Spiel gewonnen!`), true);
-    render();
+    const winText = "🏆 " + say(alive[0], "Du hast das Spiel gewonnen!", `${alive[0].name} hat das Spiel gewonnen!`);
+    log(winText, true);
+    popupLines.push(winText);
+    showPopup(callText, popupLines, "Neues Spiel");
     return;
   }
 
-  render();
-  setTimeout(() => startRound(nextStarter, palificoNext), NEXT_ROUND_DELAY);
+  // Die nächste Runde beginnt erst nach dem Klick auf «Weiter»
+  state.nextRound = { starter: nextStarter, palifico: palificoNext };
+  showPopup(callText, popupLines, "Weiter");
+}
+
+// Wird beim Klick auf «Weiter» im Popup ausgeführt
+function onContinueClick() {
+  hidePopup();
+  if (state.gameOver) {
+    location.reload(); // Zurück zum Einrichten eines neuen Spiels
+    return;
+  }
+  startRound(state.nextRound.starter, state.nextRound.palifico);
 }
 
 // Lässt einen Bot nach einer kurzen Pause ziehen, wenn er an der Reihe ist
@@ -461,9 +474,22 @@ function log(msg, highlight = false) {
   el.logBox.prepend(p);
 }
 
-// Leert das Protokoll
-function clearLog() {
-  el.logBox.innerHTML = "";
+// Zeigt das Popup mit dem Ergebnis vom Aufdecken
+function showPopup(title, lines, buttonText) {
+  el.popupTitle.textContent = title;
+  el.popupText.innerHTML = "";
+  for (const line of lines) {
+    const p = document.createElement("p");
+    p.textContent = line;
+    el.popupText.appendChild(p);
+  }
+  el.btnContinue.textContent = buttonText;
+  el.resultPopup.classList.remove("hidden");
+}
+
+// Versteckt das Popup wieder
+function hidePopup() {
+  el.resultPopup.classList.add("hidden");
 }
 
 // Zeigt das aktuelle Gebot und wer am Zug ist
@@ -589,3 +615,4 @@ el.btnReset.addEventListener("click", () => location.reload());
 el.btnBid.addEventListener("click", onHumanBid);
 el.btnDudo.addEventListener("click", () => resolveChallenge("dudo", 0));
 el.btnCalza.addEventListener("click", () => resolveChallenge("calza", 0));
+el.btnContinue.addEventListener("click", onContinueClick);
