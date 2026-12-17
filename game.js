@@ -8,8 +8,14 @@ const BOT_NAMES = ["Elena", "Bruno", "Maja", "Lukas", "Tara"];
 // Wartezeit, bevor ein Computergegner seinen Zug macht (in Millisekunden)
 const BOT_DELAY = 2500;
 
-// true = Würfel beim nächsten Zeichnen mit Animation anzeigen (nur Anzeige)
+// Wartezeit zwischen den Spielern beim Aufdecken
+const REVEAL_DELAY = 2000;
+
+// true = alle Würfel beim nächsten Zeichnen mit Animation anzeigen (nur Anzeige)
 let animateDice = false;
+
+// Nummer des Spielers, dessen Würfel gerade aufgedeckt werden (nur Anzeige)
+let animatePlayerIndex = null;
 
 // Der ganze Spielzustand an einem Ort
 const state = {
@@ -19,7 +25,7 @@ const state = {
   starterIndex: 0,       // Wer hat die Runde begonnen?
   currentBid: null,      // Letztes Gebot: { qty, face, playerIndex }
   isPalificoRound: false,
-  revealAll: false,      // true = alle Würfel werden aufgedeckt
+  revealAll: false,      // true = es wird gerade aufgedeckt, niemand darf ziehen
   gameOver: false,
   nextRound: null        // Wer beginnt nach «Weiter»: { starter, palifico }
 };
@@ -281,7 +287,8 @@ function startGame() {
       name: i === 0 ? "Du" : BOT_NAMES[i - 1],
       isBot: i !== 0,
       dice: rollDice(5),
-      usedPalifico: false
+      usedPalifico: false,
+      revealed: false     // true = Becher ist hochgehoben, Würfel sind sichtbar
     });
   }
   state.gameOver = false;
@@ -305,6 +312,7 @@ function startRound(starterIdx, palifico) {
 
   for (const p of state.players) {
     if (p.dice.length > 0) p.dice = rollDice(p.dice.length);
+    p.revealed = false;
   }
 
   animateDice = true;
@@ -328,23 +336,52 @@ function applyBid(qty, face, playerIdx) {
   return null;
 }
 
-// Dudo oder Calza: aufdecken, zählen, Würfel verlieren oder gewinnen
+// Gibt den Text zurück, wer Dudo oder Calza ruft, z. B. «Maja ruft DUDO!»
+function callText(type, challenger) {
+  const word = type === "dudo" ? "DUDO" : "CALZA";
+  return say(challenger, "Du rufst", `${challenger.name} ruft`) + ` ${word}!`;
+}
+
+// Dudo oder Calza wurde gerufen: Aufdecken beginnt
 function resolveChallenge(type, challengerIdx) {
   if (!state.currentBid) return;
   state.revealAll = true;
-  animateDice = true;
-  render(); // Alle Würfel aufdecken, so wie sie gewürfelt wurden
+  const bid = state.currentBid;
+  log(`${callText(type, state.players[challengerIdx])} (Gebot: ${bid.qty} × ${faceName(bid.face)})`, true);
+  render();
 
+  // Reihenfolge: alle Computergegner, die noch Würfel haben
+  const order = [];
+  state.players.forEach((p, idx) => {
+    if (p.isBot && p.dice.length > 0) order.push(idx);
+  });
+  setTimeout(() => revealNextPlayer(order, type, challengerIdx), REVEAL_DELAY);
+}
+
+// Deckt die Würfel des nächsten Spielers auf; danach wieder warten
+function revealNextPlayer(order, type, challengerIdx) {
+  if (order.length === 0) {
+    finishChallenge(type, challengerIdx); // Alle aufgedeckt: Ergebnis zeigen
+    return;
+  }
+  const idx = order.shift(); // Ersten Spieler aus der Liste nehmen
+  state.players[idx].revealed = true;
+  animatePlayerIndex = idx;
+  render();
+  setTimeout(() => revealNextPlayer(order, type, challengerIdx), REVEAL_DELAY);
+}
+
+// Nach dem Aufdecken: zählen, Würfel verlieren oder gewinnen, Popup zeigen
+function finishChallenge(type, challengerIdx) {
   const bid = state.currentBid;
   const actual = countMatchingDice(bid.face);
   const bidder = state.players[bid.playerIndex];
   const challenger = state.players[challengerIdx];
   let loserIdx = null;   // Wer verliert einen Würfel?
   let resultText = "";
-  const callText = say(challenger, "Du rufst", `${challenger.name} ruft`) +
-    ` ${type === "dudo" ? "DUDO" : "CALZA"}!`;
+  const title = callText(type, challenger);
   const countText = `Gebot: ${bid.qty} × ${faceName(bid.face)}. Gezählt: ${actual}.`;
-  log(`${callText} ${countText}`, true);
+  log(countText, true);
 
   if (type === "dudo") {
     if (actual < bid.qty) {
@@ -389,13 +426,13 @@ function resolveChallenge(type, challengerIdx) {
     const winText = "🏆 " + say(alive[0], "Du hast das Spiel gewonnen!", `${alive[0].name} hat das Spiel gewonnen!`);
     log(winText, true);
     popupLines.push(winText);
-    showPopup(callText, popupLines, "Neues Spiel");
+    showPopup(title, popupLines, "Neues Spiel");
     return;
   }
 
   // Die nächste Runde beginnt erst nach dem Klick auf «Weiter»
   state.nextRound = { starter: nextStarter, palifico: palificoNext };
-  showPopup(callText, popupLines, "Weiter");
+  showPopup(title, popupLines, "Weiter");
 }
 
 // Wird beim Klick auf «Weiter» im Popup ausgeführt
@@ -541,11 +578,11 @@ const PIP_POSITIONS = {
   6: [0, 2, 3, 5, 6, 8]
 };
 
-// Erstellt einen Würfel mit Augen
-function createDieElement(value) {
+// Erstellt einen Würfel mit Augen. animate = true: Würfel dreht sich hinein
+function createDieElement(value, animate) {
   const d = document.createElement("div");
   d.className = "die";
-  if (animateDice) d.classList.add("rolling");
+  if (animate) d.classList.add("rolling");
   if (value === 1 && onesAreWild()) d.classList.add("paco");
   if (state.currentBid && diceMatches(value, state.currentBid.face)) d.classList.add("match");
   for (let i = 0; i < 9; i++) {
@@ -577,7 +614,8 @@ function createPlayerCard(p, idx) {
 
   const diceRow = document.createElement("div");
   diceRow.className = "dice-row";
-  const showFaces = !p.isBot || state.revealAll || state.gameOver;
+  const showFaces = !p.isBot || p.revealed || state.gameOver;
+  const animate = animateDice || idx === animatePlayerIndex;
   if (p.dice.length === 0) {
     diceRow.innerHTML = `<span class="sub">Ausgeschieden</span>`;
   }
@@ -586,7 +624,7 @@ function createPlayerCard(p, idx) {
   }
   if (p.dice.length > 0 && showFaces) {
     for (const value of p.dice) {
-      diceRow.appendChild(createDieElement(value));
+      diceRow.appendChild(createDieElement(value, animate));
     }
   }
   card.appendChild(diceRow);
@@ -603,6 +641,7 @@ function render() {
     el.playersBoard.appendChild(createPlayerCard(p, idx));
   });
   animateDice = false; // Animation nur einmal abspielen
+  animatePlayerIndex = null;
 }
 
 // =====================================================================
