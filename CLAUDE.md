@@ -18,8 +18,9 @@ Die Spielregeln stehen in `regeln.md`. Halte dich genau an diese Regeln.
 ## Spielaufbau
 - 1 menschlicher Spieler gegen 3 Computergegner (Anzahl später einstellbar: 1–5)
 - Nur die eigenen Würfel sind sichtbar, die der Gegner erst beim Aufdecken
-- Computergegner machen ihre Züge mit kurzer Pause (ca. 1 Sekunde), damit man mitlesen kann
-- Ein Protokoll zeigt alle Gebote der laufenden Runde
+- Computergegner machen ihre Züge mit Pause (ca. 2,5 Sekunden), damit man mitlesen kann
+- Nach dem Aufdecken zeigt ein Popup, was passiert ist; die nächste Runde beginnt erst nach Klick auf «Weiter»
+- Ein Protokoll zeigt alle Gebote und Ergebnisse des ganzen Spiels
 
 ## Code-Regeln
 - Alle Texte im Spiel auf Deutsch
